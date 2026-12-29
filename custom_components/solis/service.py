@@ -290,10 +290,12 @@ class InverterService:
                 await self._logout()
                 self.schedule_update(update)
                 return
+            any_data = False
             for inverter_serial in inverters:
                 data = await self._api.fetch_inverter_data(inverter_serial)
 
                 if data is not None:
+                    any_data = True
                     # And finally get the inverter details
                     # default to updating after SCHEDULE_OK seconds;
                     update = timedelta(seconds=self._schedule_ok)
@@ -307,10 +309,10 @@ class InverterService:
                         pass  # no last_update found, so keep just using SCHEDULE_OK as a safe default
                     self._last_updated = datetime.now()
                     await self.update_devices(data)
-                else:
-                    update = timedelta(seconds=self._schedule_nok)
-                    # Reset session and try to login again next time
-                    await self._logout()
+
+            if not any_data:
+                # Reset session and try to login again next time
+                await self._logout()
 
         self.schedule_update(update)
 
