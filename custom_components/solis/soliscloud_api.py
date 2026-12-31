@@ -52,6 +52,7 @@ VERB = "POST"
 
 INVERTER_DETAIL = "/v1/api/inverterDetail"
 PLANT_DETAIL = "/v1/api/stationDetail"
+COLLECTOR_DETAIL = "/v1/api/collectorDetail"
 PLANT_LIST = "/v1/api/userStationList"
 AUTHENTICATE = "/v2/api/login"
 CONTROL = "/v2/api/control"
@@ -253,6 +254,9 @@ INVERTER_DATA: InverterDataType = {
         BACKUP_TODAY_ENERGY: ["backupTodayEnergy", float, 3],
         PLANT_TOTAL_CONSUMPTION_POWER: ["familyLoadPower", float, 3],
         PLANT_TOTAL_CONSUMPTION_POWER_STR: ["familyLoadPowerStr", str, None],
+    },
+    COLLECTOR_DETAIL: {
+        DATALOGGER_SIGNAL_STRENGTH: ["rssi", int, None],
     },
 }
 
@@ -519,6 +523,13 @@ class SoliscloudAPI(BaseAPI):
                 if payload_detail is not None:
                     self._collect_plant_data(payload_detail)
 
+                collector_id = self._data.get(INVERTER_DATALOGGER_SERIAL)
+                if collector_id:
+                    await asyncio.sleep(1)
+                    payload_collector = await self._get_collector_details(collector_id)
+                    if payload_collector is not None:
+                        self._collect_collector_data(payload_collector)
+
                 if self._data is not None and INVERTER_SERIAL in self._data:
                     self._post_process()
                     return GinlongData(self._data | control_data)
@@ -628,6 +639,39 @@ class SoliscloudAPI(BaseAPI):
         else:
             _LOGGER.info("Unable to fetch details for Station with ID: %s", plant_id)
         return None
+
+    async def _get_collector_details(self, collector_id: str) -> dict[str, Any] | None:
+        """
+        Fetch datalogger (collector) details
+        """
+
+        params = {"id": collector_id}
+        result = await self._post_data_json(COLLECTOR_DETAIL, params)
+
+        if result[SUCCESS] is True:
+            jsondata = result[CONTENT]
+            if jsondata["code"] == "0":
+                return jsondata
+            _LOGGER.info(
+                "%s responded with error: %s:%s",
+                COLLECTOR_DETAIL,
+                jsondata["code"],
+                jsondata["msg"],
+            )
+        else:
+            _LOGGER.info("Unable to fetch details for datalogger with ID: %s", collector_id)
+        return None
+
+    def _collect_collector_data(self, payload: dict[str, Any]) -> None:
+        """Fetch datalogger properties"""
+        jsondata = payload.get("data")
+        if not isinstance(jsondata, dict):
+            return
+        attributes = INVERTER_DATA[COLLECTOR_DETAIL]
+        for dictkey, (key, type_, precision) in attributes.items():
+            value = self._get_value(jsondata, key, type_, precision)
+            if value is not None:
+                self._data[dictkey] = value
 
     def _collect_station_list_data(self, payload: dict[str, Any]) -> None:
         """Fetch dynamic properties"""

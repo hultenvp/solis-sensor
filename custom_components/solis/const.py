@@ -7,6 +7,7 @@ from typing import Any
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import (
     PERCENTAGE,
+    SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     UnitOfApparentPower,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
@@ -101,6 +102,14 @@ SENSOR_TYPES = {
         SensorDeviceClass.TEMPERATURE,
         SensorStateClass.MEASUREMENT,
         INVERTER_TEMPERATURE,
+    ],
+    "dataloggersignalstrength": [
+        "Datalogger Signal Strength",
+        SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+        "mdi:wifi",
+        SensorDeviceClass.SIGNAL_STRENGTH,
+        SensorStateClass.MEASUREMENT,
+        DATALOGGER_SIGNAL_STRENGTH,
     ],
     "radiatortemperature1": [
         "Radiator temperature 1",  # Solarman only
